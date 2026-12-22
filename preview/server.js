@@ -4,14 +4,42 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3456;
 const ROOT_DIR = path.resolve(__dirname, '..');
-const CHATBOX_DIR = path.join(ROOT_DIR, 'chatbox-right');
 const PREVIEW_HTML = path.join(__dirname, 'index.html');
+const IGNORED_DIRS = new Set(['preview', 'node_modules', '.git', '.vscode']);
 
 const clients = new Set();
+const themeWatchers = new Map();
 
-function resolveCssPath() {
-  const standardPath = path.join(CHATBOX_DIR, 'style.css');
-  const legacyPath = path.join(CHATBOX_DIR, 'stlye.css');
+function listThemes() {
+  try {
+    const entries = fs.readdirSync(ROOT_DIR, { withFileTypes: true });
+    return entries
+      .filter((entry) => {
+        if (!entry.isDirectory()) return false;
+        if (entry.name.startsWith('.') || IGNORED_DIRS.has(entry.name)) return false;
+        const dirPath = path.join(ROOT_DIR, entry.name);
+        return (
+          fs.existsSync(path.join(dirPath, 'index.html')) &&
+          (fs.existsSync(path.join(dirPath, 'style.css')) || fs.existsSync(path.join(dirPath, 'stlye.css')))
+        );
+      })
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch (_) {
+    return [];
+  }
+}
+
+function resolveThemeName(requested) {
+  const themes = listThemes();
+  if (requested && themes.includes(requested)) return requested;
+  if (themes.includes('chatbox-right')) return 'chatbox-right';
+  return themes[0] || 'chatbox-right';
+}
+
+function resolveCssPath(themeDir) {
+  const standardPath = path.join(themeDir, 'style.css');
+  const legacyPath = path.join(themeDir, 'stlye.css');
   if (fs.existsSync(standardPath)) return standardPath;
   if (fs.existsSync(legacyPath)) return legacyPath;
   return standardPath;
@@ -20,18 +48,24 @@ function resolveCssPath() {
 function safeRead(filePath) {
   try {
     return fs.readFileSync(filePath, 'utf8');
-  } catch (err) {
+  } catch (_) {
     return '';
   }
 }
 
-function getBundle() {
-  const cssPath = resolveCssPath();
+function getBundle(requestedTheme) {
+  const themes = listThemes();
+  const theme = resolveThemeName(requestedTheme);
+  const themeDir = path.join(ROOT_DIR, theme);
+  const cssPath = resolveCssPath(themeDir);
+
   return {
-    html: safeRead(path.join(CHATBOX_DIR, 'index.html')),
+    theme,
+    themes,
+    html: safeRead(path.join(themeDir, 'index.html')),
     css: safeRead(cssPath),
     cssFile: path.basename(cssPath),
-    js: safeRead(path.join(CHATBOX_DIR, 'main.js')),
+    js: safeRead(path.join(themeDir, 'main.js')),
     timestamp: Date.now()
   };
 }
@@ -47,24 +81,56 @@ function broadcast(payload) {
   }
 }
 
-// Watch chatbox-right with a short debounce for Windows editor save bursts
-let debounceTimer = null;
-const pendingFiles = new Set();
+function syncThemeWatchers() {
+  const themes = listThemes();
+  const activeSet = new Set(themes);
 
-if (fs.existsSync(CHATBOX_DIR)) {
-  fs.watch(CHATBOX_DIR, { persistent: true }, (_eventType, filename) => {
-    if (filename) pendingFiles.add(filename);
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      const changed = Array.from(pendingFiles);
-      pendingFiles.clear();
-      broadcast({ type: 'update', changed, timestamp: Date.now() });
-    }, 80);
+  // Remove stale watchers
+  for (const [themeName, watcher] of themeWatchers.entries()) {
+    if (!activeSet.has(themeName)) {
+      try { watcher.close(); } catch (_) {}
+      themeWatchers.delete(themeName);
+    }
+  }
+
+  // Add watchers for new/existing theme folders
+  for (const themeName of themes) {
+    if (themeWatchers.has(themeName)) continue;
+    const themeDir = path.join(ROOT_DIR, themeName);
+    let debounceTimer = null;
+    const pendingFiles = new Set();
+
+    try {
+      const watcher = fs.watch(themeDir, { persistent: true }, (_eventType, filename) => {
+        if (filename) pendingFiles.add(filename);
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          const changed = Array.from(pendingFiles);
+          pendingFiles.clear();
+          broadcast({ type: 'update', theme: themeName, changed, timestamp: Date.now() });
+        }, 80);
+      });
+      themeWatchers.set(themeName, watcher);
+    } catch (_) {}
+  }
+}
+
+syncThemeWatchers();
+
+let rootTimer = null;
+if (fs.existsSync(ROOT_DIR)) {
+  fs.watch(ROOT_DIR, { persistent: true }, () => {
+    clearTimeout(rootTimer);
+    rootTimer = setTimeout(() => {
+      syncThemeWatchers();
+      broadcast({ type: 'themes-changed', themes: listThemes(), timestamp: Date.now() });
+    }, 150);
   });
 }
 
 const server = http.createServer((req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
+  const parsedUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+  const urlPath = parsedUrl.pathname;
 
   if (urlPath === '/' || urlPath === '/index.html') {
     const html = safeRead(PREVIEW_HTML);
@@ -73,8 +139,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (urlPath === '/api/themes') {
+    const themes = listThemes();
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ themes, defaultTheme: resolveThemeName() }));
+    return;
+  }
+
   if (urlPath === '/api/bundle') {
-    const bundle = getBundle();
+    const requestedTheme = parsedUrl.searchParams.get('theme') || '';
+    const bundle = getBundle(requestedTheme);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(bundle));
     return;
@@ -86,7 +160,7 @@ const server = http.createServer((req, res) => {
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive'
     });
-    res.write(`data: ${JSON.stringify({ type: 'connected', timestamp: Date.now() })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'connected', themes: listThemes(), timestamp: Date.now() })}\n\n`);
     clients.add(res);
     req.on('close', () => {
       clients.delete(res);
@@ -100,5 +174,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, 'localhost', () => {
   console.log(`Streamlabs Chatbox Live Preview running at http://localhost:${PORT}`);
-  console.log(`Watching: ${CHATBOX_DIR}`);
+  console.log(`Detected themes: ${listThemes().join(', ') || '(none)'}`);
 });

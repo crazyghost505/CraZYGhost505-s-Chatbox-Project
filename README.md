@@ -9,7 +9,8 @@
 | โฟลเดอร์ | ชื่อรูปแบบ | สถานะ | จุดเด่น |
 |---|---|---|---|
 | [`chatbox-right/`](./chatbox-right) | **Glass Bubble Right** | พร้อมใช้งาน | ชิดขวา, กล่องกระจกเบลอ, ป้ายชื่อลอยสีประจำตัว, เฟดขอบบน, รวมข้อความคนเดิม, ไฮไลต์ยศ, Jumbo Emote และ YouTube Emotes |
-| *(ธีมในอนาคต)* | *เช่น `chatbox-left/`, `chatbox-minimal/`* | วางแผนเพิ่มเติม | เพิ่มโฟลเดอร์ใหม่ตามโครงสร้างมาตรฐานด้านล่างได้ทันที |
+| [`chatbox-left/`](./chatbox-left) | **Glass Bubble Left** | พร้อมใช้งาน | ชิดซ้าย (Mirror จาก `chatbox-right`), เข้าจากซ้าย (`fadeInLeft`), ป้ายชื่อและแถบยศชิดซ้าย, ครบทุกฟีเจอร์ JS/YouTube Emotes เหมือนกัน |
+| *(ธีมในอนาคต)* | *เช่น `chatbox-minimal/`, `chatbox-center/`* | วางแผนเพิ่มเติม | เพิ่มโฟลเดอร์ใหม่ตามโครงสร้างมาตรฐานด้านล่างได้ทันที |
 
 ---
 
@@ -25,11 +26,17 @@ chatbox project/
 │   ├── main.js                 # วางในแท็บ JS ของ Streamlabs
 │   └── preview.jpg             # ภาพตัวอย่างของธีม (สำหรับแสดงบน GitHub)
 │
+├── chatbox-left/               # รูปแบบที่ 2: Glass Bubble ชิดซ้าย
+│   ├── index.html              # วางในแท็บ HTML ของ Streamlabs
+│   ├── style.css               # วางในแท็บ CSS ของ Streamlabs
+│   └── main.js                 # วางในแท็บ JS ของ Streamlabs
+│
 ├── preview/                    # ตัวจำลอง Live Preview ในเครื่อง (ไม่ต้องลง package เพิ่ม)
-│   ├── server.js
-│   └── index.html
+│   ├── server.js               # สแกนโฟลเดอร์ธีมทั้งหมดในโปรเจกต์อัตโนมัติ
+│   └── index.html              # มี Dropdown ให้สลับทดสอบแต่ละโฟลเดอร์ได้ทันที
 ├── start-preview.cmd           # ดับเบิลคลิกเพื่อเปิด Live Preview บน Windows
 ├── .vscode/settings.json       # ปิด Format on Save เฉพาะไฟล์ CSS เพื่อกัน {ตัวแปร} Streamlabs เสีย
+├── .gitignore                  # กันไฟล์ขยะของระบบและคง .vscode/settings.json ไว้
 ├── LICENSE                     # MIT License
 └── README.md
 ```
@@ -130,6 +137,16 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
 
 ---
 
+### 2. [`chatbox-left`](./chatbox-left) — Glass Bubble Left
+
+ใช้ฟีเจอร์, โครงสร้าง HTML, การตั้งค่า `CHANNEL_EMOTES` และ `GROUP_WINDOW_MS` ใน [`chatbox-left/main.js`](./chatbox-left/main.js) เหมือนกับ `chatbox-right` ทุกประการ โดยปรับ CSS ใน [`chatbox-left/style.css`](./chatbox-left/style.css) ให้จัดชิดซ้ายแทน:
+
+- กล่องข้อความและป้ายชื่อชิดซ้าย (`align-items: flex-start`, `text-align: left`)
+- แอนิเมชันเข้าจากฝั่งซ้าย (`fadeInLeft`) และมุมหางกล่องชี้ซ้าย (`border-radius: 0.25rem 1rem 1rem 1rem`)
+- ป้ายชื่อเยื้องซ้ายเล็กน้อย (`transform: translateX(-0.625rem)`) และแถบสีประจำยศย้ายไปอยู่ขอบซ้าย (`border-left: 3px solid ...`)
+
+---
+
 ## ทดสอบแก้ไขในเครื่องแบบ Real-time (Live Preview)
 
 ต้องติดตั้ง **Node.js** (แนะนำ v18 ขึ้นไป ไม่ต้องลง `npm install` เพิ่ม):
@@ -141,7 +158,7 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
   ```
   แล้วเปิดเบราว์เซอร์ไปที่ **`http://localhost:3456`**
 
-ตัวจำลองสามารถเปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ทดสอบ Role (`Viewer`, `Subscriber / YT Member`, `VIP`, `Moderator`, `YouTube Moderator`, `Broadcaster / YT Owner`), ยิงข้อความภาษาไทย + Emote และเห็นการแก้ไฟล์สดๆ ทันทีที่กด Save *(ปัจจุบัน `preview/server.js` ชี้ไปที่โฟลเดอร์ `chatbox-right/` เป็นค่าเริ่มต้น)*
+ตัวจำลองสามารถเลือกสลับธีมจาก **Dropdown (`Chatbox Theme`)** ตามโฟลเดอร์จริงที่มีอยู่ในโปรเจกต์ได้ทันที, เปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ทดสอบ Role (`Viewer`, `Subscriber / YT Member`, `VIP`, `Moderator`, `YouTube Moderator`, `Broadcaster / YT Owner`), ยิงข้อความภาษาไทย + Emote และเห็นการแก้ไฟล์ของธีมที่เลือกอยู่สดๆ ทันทีที่กด Save
 
 ---
 
@@ -149,16 +166,17 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
 
 เมื่อต้องการเพิ่มธีมใหม่เข้ามาในโปรเจกต์ แนะนำให้ทำตามโครงสร้างนี้เพื่อความเป็นระเบียบ:
 
-1. **สร้างโฟลเดอร์ใหม่** ที่ root ของโปรเจกต์ เช่น `chatbox-left/` หรือ `chatbox-minimal/`
+1. **สร้างโฟลเดอร์ใหม่** ที่ root ของโปรเจกต์ เช่น `chatbox-minimal/` หรือ `chatbox-center/`
 2. **ใส่ไฟล์มาตรฐานของ Streamlabs** ไว้ข้างใน:
    - `index.html` (Custom HTML)
    - `style.css` (Custom CSS)
    - `main.js` (Custom JS — ถ้ามี)
    - `preview.jpg` หรือ `preview.png` (ภาพตัวอย่างสำหรับแสดงใน `README.md`)
-3. **อัปเดต `README.md`:**
+3. **ทดสอบใน Live Preview:** เมื่อโฟลเดอร์ใหม่มี `index.html` และ `style.css` ตัว `preview/server.js` จะสแกนเจอและเพิ่มเข้า **Dropdown (`Chatbox Theme`)** ให้อัตโนมัติทันที
+4. **อัปเดต `README.md`:**
    - เพิ่มแถวธีมใหม่ในตาราง **รายการรูปแบบ Chatbox (Themes)** ด้านบน
    - เพิ่มหัวข้อย่อยใหม่ในหมวด **คู่มือปรับแต่งแต่ละรูปแบบ** พร้อมระบุตัวแปรหรือจุดปรับแต่งสำคัญของธีมนั้น
-4. **กรณีใช้ `.vscode/settings.json`:** การปิด Format on Save สำหรับ CSS ถูกตั้งไว้ในระดับทั้งโปรเจกต์แล้ว สามารถใช้งานกับธีมใหม่ได้ทันทีโดยตัวแปร `{...}` ของ Streamlabs ไม่พัง
+5. **กรณีใช้ `.vscode/settings.json`:** การปิด Format on Save สำหรับ CSS ถูกตั้งไว้ในระดับทั้งโปรเจกต์แล้ว สามารถใช้งานกับธีมใหม่ได้ทันทีโดยตัวแปร `{...}` ของ Streamlabs ไม่พัง
 
 ---
 

@@ -241,7 +241,7 @@
           <span id="live-text">Connecting...</span>
         </div>
         <div class="status-pill">
-          <span id="file-badge">style.css</span>
+          <span id="file-badge">chatbox-right / style.css</span>
         </div>
       </div>
 
@@ -254,6 +254,14 @@
       <div>
         <h1>Streamlabs Chatbox Simulator</h1>
         <div class="subtitle">แก้ <code>style.css</code> / <code>index.html</code> / <code>main.js</code> แล้วเห็นผลทันที</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Chatbox Theme</div>
+        <div class="col">
+          <span>เลือกโฟลเดอร์รูปแบบ Chatbox</span>
+          <select id="opt-theme"></select>
+        </div>
       </div>
 
       <div class="section">
@@ -367,6 +375,8 @@
     ];
 
     const state = {
+      theme: localStorage.getItem('preview_theme') || '',
+      themes: [],
       bundle: { html: '', css: '', js: '', cssFile: 'style.css' },
       autoChat: true,
       msgSeq: 1,
@@ -377,6 +387,7 @@
     const liveDot = document.getElementById('live-dot');
     const liveText = document.getElementById('live-text');
     const fileBadge = document.getElementById('file-badge');
+    const themeSelect = document.getElementById('opt-theme');
 
     function getVariables() {
       return {
@@ -441,6 +452,10 @@
         @keyframes fadeInLeft {
           from { opacity: 0; transform: translate3d(-100%, 0, 0); }
           to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @-webkit-keyframes fadeInLeft {
+          from { opacity: 0; -webkit-transform: translate3d(-100%, 0, 0); }
+          to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
         }
         @keyframes fadeInUp {
           from { opacity: 0; transform: translate3d(0, 20px, 0); }
@@ -587,11 +602,28 @@
       }, 900);
     }
 
-    async function fetchBundle(mode = 'full') {
-      const res = await fetch('/api/bundle', { cache: 'no-store' });
+    function syncThemeDropdown(themes, activeTheme) {
+      if (!Array.isArray(themes)) return;
+      state.themes = themes;
+      themeSelect.innerHTML = '';
+      for (const name of themes) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === activeTheme) opt.selected = true;
+        themeSelect.appendChild(opt);
+      }
+    }
+
+    async function fetchBundle(mode = 'full', requestedTheme = state.theme) {
+      const query = requestedTheme ? ('?theme=' + encodeURIComponent(requestedTheme)) : '';
+      const res = await fetch('/api/bundle' + query, { cache: 'no-store' });
       const data = await res.json();
+      state.theme = data.theme;
       state.bundle = data;
-      fileBadge.textContent = data.cssFile || 'style.css';
+      localStorage.setItem('preview_theme', data.theme);
+      syncThemeDropdown(data.themes || [], data.theme);
+      fileBadge.textContent = `${data.theme} / ${data.cssFile || 'style.css'}`;
       if (mode === 'css') {
         updateCssOnly();
       } else {
@@ -607,11 +639,21 @@
       };
       es.onmessage = async (ev) => {
         const msg = JSON.parse(ev.data);
+        if (msg.type === 'themes-changed') {
+          const themes = msg.themes || [];
+          const active = themes.includes(state.theme) ? state.theme : (themes[0] || '');
+          syncThemeDropdown(themes, active);
+          if (active && active !== state.theme) {
+            await fetchBundle('full', active);
+          }
+          return;
+        }
         if (msg.type === 'update') {
+          if (msg.theme && msg.theme !== state.theme) return;
           const changed = msg.changed || [];
           const onlyCssChanged = changed.length > 0 && changed.every(f => f.endsWith('.css'));
-          flashIndicator('Updated: ' + (changed.join(', ') || 'files'));
-          await fetchBundle(onlyCssChanged ? 'css' : 'full');
+          flashIndicator(`Updated (${msg.theme || state.theme}): ` + (changed.join(', ') || 'files'));
+          await fetchBundle(onlyCssChanged ? 'css' : 'full', state.theme);
         }
       };
       es.onerror = () => {
@@ -619,6 +661,10 @@
         liveText.textContent = 'Reconnecting...';
       };
     }
+
+    themeSelect.addEventListener('change', async () => {
+      await fetchBundle('full', themeSelect.value);
+    });
 
     // Wire UI controls
     document.querySelectorAll('.bg-btn').forEach(btn => {
