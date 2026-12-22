@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streamlabs Chatbox Live Preview</title>
+  <style>
+    :root {
+      --ui-bg: #111318;
+      --ui-panel: #191d26;
+      --ui-border: #2a3040;
+      --ui-text: #e6eaf2;
+      --ui-muted: #8b95a7;
+      --ui-accent: #18e0b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--ui-bg);
+      color: var(--ui-text);
+      overflow: hidden;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: 100vh;
+    }
+
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+      background: #0b0d11;
+    }
+
+    .stage-topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .status-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(25, 29, 38, 0.9);
+      border: 1px solid var(--ui-border);
+      font-size: 12px;
+      color: var(--ui-text);
+      backdrop-filter: blur(8px);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .dot.live { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .dot.flash { transform: scale(1.5); background: #38bdf8; }
+
+    .chat-frame-shell {
+      position: relative;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      transition: width 0.15s ease, height 0.15s ease;
+    }
+
+    .chat-frame-shell.bg-checker {
+      background-color: #1c1f26;
+      background-image:
+        linear-gradient(45deg, #262a34 25%, transparent 25%),
+        linear-gradient(-45deg, #262a34 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #262a34 75%),
+        linear-gradient(-45deg, transparent 75%, #262a34 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    .chat-frame-shell.bg-dark {
+      background: radial-gradient(circle at 20% 20%, #243b55, #141e30 70%);
+    }
+    .chat-frame-shell.bg-bright {
+      background: linear-gradient(135deg, #f6d365 0%, #fda085 50%, #a1c4fd 100%);
+    }
+    .chat-frame-shell.bg-chroma {
+      background: #00b140;
+    }
+
+    iframe#chat-sandbox {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: transparent;
+    }
+
+    .sidebar {
+      background: var(--ui-panel);
+      border-left: 1px solid var(--ui-border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--ui-muted);
+      margin-top: 4px;
+    }
+
+    .section {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--ui-border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ui-muted);
+      font-weight: 700;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      background: #10131a;
+      color: var(--ui-text);
+      border: 1px solid var(--ui-border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ui-accent);
+    }
+
+    input[type="color"] {
+      width: 36px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--ui-border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      background: #232938;
+      color: var(--ui-text);
+      border: 1px solid var(--ui-border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #2c3346; border-color: #3d465f; }
+    button.primary {
+      background: var(--ui-accent);
+      color: #081312;
+      border-color: transparent;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.active {
+      border-color: var(--ui-accent);
+      color: var(--ui-accent);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--ui-muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <main class="stage-wrap">
+      <div class="stage-topbar">
+        <div class="status-pill">
+          <span id="live-dot" class="dot"></span>
+          <span id="live-text">Connecting...</span>
+        </div>
+        <div class="status-pill">
+          <span id="file-badge">style.css</span>
+        </div>
+      </div>
+
+      <div id="frame-shell" class="chat-frame-shell bg-checker" style="width: 420px; height: 640px;">
+        <iframe id="chat-sandbox" title="Streamlabs Chatbox Sandbox"></iframe>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <div>
+        <h1>Streamlabs Chatbox Simulator</h1>
+        <div class="subtitle">แก้ <code>style.css</code> / <code>index.html</code> / <code>main.js</code> แล้วเห็นผลทันที</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Stage &amp; OBS Size</div>
+        <div class="col">
+          <span>Preview Background</span>
+          <div class="btn-grid">
+            <button type="button" data-bg="bg-checker" class="bg-btn active">Checker</button>
+            <button type="button" data-bg="bg-dark" class="bg-btn">Dark Scene</button>
+            <button type="button" data-bg="bg-bright" class="bg-btn">Bright Scene</button>
+            <button type="button" data-bg="bg-chroma" class="bg-btn">Chroma Green</button>
+          </div>
+        </div>
+        <div class="row">
+          <span>Width: <strong id="val-width">420</strong>px</span>
+          <input id="opt-width" type="range" min="260" max="800" value="420" style="width: 170px;" />
+        </div>
+        <div class="row">
+          <span>Height: <strong id="val-height">640</strong>px</span>
+          <input id="opt-height" type="range" min="250" max="900" value="640" style="width: 170px;" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Streamlabs Variables</div>
+        <div class="row">
+          <span><code>{font_size}</code> (<span id="val-fontsize">18px</span>)</span>
+          <input id="var-fontsize" type="range" min="12" max="32" value="18" style="width: 140px;" />
+        </div>
+        <div class="row">
+          <span><code>{text_color}</code></span>
+          <input id="var-textcolor" type="color" value="#ffffff" />
+        </div>
+        <div class="row">
+          <span><code>{background_color}</code></span>
+          <select id="var-bgcolor" style="width: 140px;">
+            <option value="transparent" selected>transparent</option>
+            <option value="rgba(0,0,0,0.45)">rgba(0,0,0,0.45)</option>
+            <option value="#111111">#111111</option>
+          </select>
+        </div>
+        <div class="row">
+          <span><code>{message_hide_delay}</code></span>
+          <select id="var-hidedelay" style="width: 140px;">
+            <option value="99999s" selected>Never (Preview)</option>
+            <option value="5s">5s</option>
+            <option value="10s">10s</option>
+            <option value="30s">30s</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Chat Simulation</div>
+        <div class="btn-grid">
+          <button type="button" id="btn-auto" class="active">Auto Chat: ON</button>
+          <button type="button" id="btn-send-random">+ Random Msg</button>
+          <button type="button" id="btn-burst">Burst (5 Msgs)</button>
+          <button type="button" id="btn-delete-last">Delete Last</button>
+        </div>
+        <button type="button" id="btn-clear">Clear Chat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Send Custom Message</div>
+        <div class="row">
+          <input id="custom-name" type="text" value="ViewerThai" placeholder="Username" />
+          <input id="custom-color" type="color" value="#ff7eb6" />
+        </div>
+        <select id="custom-role">
+          <option value="viewer">Viewer (No Badge)</option>
+          <option value="sub" selected>Subscriber</option>
+          <option value="vip">VIP + Sub</option>
+          <option value="mod">Moderator + Sub</option>
+          <option value="broadcaster">Broadcaster</option>
+        </select>
+        <input id="custom-msg" type="text" value="สวัสดีครับ เทสข้อความภาษาไทย + Emote :heart:" placeholder="Message..." />
+        <button type="button" id="btn-send-custom" class="primary">Send Message</button>
+        <div class="hint">
+          รองรับโค้ด Emote จำลอง: <code>:heart:</code> <code>:pog:</code> <code>:hi:</code>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const BADGES = {
+      broadcaster: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><rect width="18" height="18" rx="3" fill="#e91916"/><path d="M4 5h6l-1 3h5v5H4V5z" fill="#fff"/></svg>'),
+      mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><rect width="18" height="18" rx="3" fill="#00ad03"/><path d="M13 4l1 1-6 6 2 2-1 1-3-3-2 2-1-1 2-2-2-2 1-1 2 2 5-5z" fill="#fff"/></svg>'),
+      vip: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><rect width="18" height="18" rx="3" fill="#e005b9"/><path d="M9 3l5 5-5 7-5-7 5-5z" fill="#fff"/></svg>'),
+      sub: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><rect width="18" height="18" rx="3" fill="#9146ff"/><path d="M9 3.5l1.7 3.5 3.8.5-2.7 2.7.6 3.8L9 12.2 5.6 14l.6-3.8L3.5 7.5l3.8-.5z" fill="#fff"/></svg>')
+    };
+
+    const EMOTES = {
+      ':heart:': 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ff4d6d" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'),
+      ':pog:': 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fbbf24"/><circle cx="8.5" cy="9.5" r="1.5" fill="#111"/><circle cx="15.5" cy="9.5" r="1.5" fill="#111"/><ellipse cx="12" cy="15.5" rx="3" ry="3.5" fill="#7c2d12"/></svg>'),
+      ':hi:': 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#38bdf8"/><path d="M7 13c1.2 2.2 3 3.2 5 3.2s3.8-1 5-3.2" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="8.5" cy="9.5" r="1.5" fill="#111"/><circle cx="15.5" cy="9.5" r="1.5" fill="#111"/></svg>')
+    };
+
+    const SAMPLE_MESSAGES = [
+      { from: 'StreamerOwner', color: '#FF4D4F', role: 'broadcaster', msg: 'ยินดีต้อนรับทุกคนเข้าสู่สตรีมครับ!' },
+      { from: 'NongSom_TH', color: '#FF7EB6', role: 'sub', msg: 'มาดูไลฟ์แล้วจ้า วันนี้เล่นเกมอะไรครับ :hi:' },
+      { from: 'NongSom_TH', color: '#FF7EB6', role: 'sub', msg: 'แชทติดกันข้อความที่ 2 จะรวมกลุ่มให้อัตโนมัติเลย' },
+      { from: 'ModKung', color: '#00E5A3', role: 'mod', msg: 'อย่าลืมกดไลก์กดติดตามกันด้วยนะทุกคน!' },
+      { from: 'AlexDev', color: '#60A5FA', role: 'vip', msg: ':pog: :heart:' },
+      { from: 'YouTubeFan', color: '#FF0000', role: 'sub', msg: ':buffering: :oops: สู้ๆ ครับ!' },
+      { from: 'KhaoManGai', color: '#FBBF24', role: 'viewer', msg: 'ข้อความยาวลองเช็กการตัดบรรทัดดูหน่อยว่าถ้าพิมพ์ยาวมากๆ ตัวอักษรจะห่อลงมายังไงและชิดขวาโอเคไหม :heart:' },
+      { from: 'MochiChan', color: '#C084FC', role: 'sub', msg: '55555555 จังหวะเมื่อกี้คือลั่นมาก :pog: :heart:' }
+    ];
+
+    const state = {
+      bundle: { html: '', css: '', js: '', cssFile: 'style.css' },
+      autoChat: true,
+      msgSeq: 1,
+      sandboxReady: false
+    };
+
+    const iframe = document.getElementById('chat-sandbox');
+    const liveDot = document.getElementById('live-dot');
+    const liveText = document.getElementById('live-text');
+    const fileBadge = document.getElementById('file-badge');
+
+    function getVariables() {
+      return {
+        font_size: document.getElementById('var-fontsize').value + 'px',
+        text_color: document.getElementById('var-textcolor').value,
+        background_color: document.getElementById('var-bgcolor').value,
+        message_hide_delay: document.getElementById('var-hidedelay').value
+      };
+    }
+
+    function substituteTemplateVars(text, vars) {
+      const brokenVars = text.match(/\{\s+[a-zA-Z0-9_]+\s*\}/g);
+      if (brokenVars && brokenVars.length > 0) {
+        liveText.textContent = 'Warning: {var} has spaces/newlines (Streamlabs won\'t parse)';
+      }
+      return text.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => {
+        return Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match;
+      });
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderMessageContent(rawText) {
+      let html = escapeHtml(rawText);
+      for (const [code, src] of Object.entries(EMOTES)) {
+        const emoteHtml = `<span class="emote" style="background-image: url('${src}');"><img src="${src}" alt="${code}"></span>`;
+        html = html.split(code).join(emoteHtml);
+      }
+      return html;
+    }
+
+    function getBadgesForRole(role) {
+      if (role === 'broadcaster') return [BADGES.broadcaster];
+      if (role === 'mod') return [BADGES.mod, BADGES.sub];
+      if (role === 'vip') return [BADGES.vip, BADGES.sub];
+      if (role === 'sub') return [BADGES.sub];
+      return [];
+    }
+
+    function buildSandboxDocument() {
+      const vars = getVariables();
+      const compiledCss = substituteTemplateVars(state.bundle.css, vars);
+      const userHtml = state.bundle.html;
+      const userJs = state.bundle.js;
+
+      const baseAnimations = `
+        @keyframes fadeInRight {
+          from { opacity: 0; transform: translate3d(100%, 0, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @-webkit-keyframes fadeInRight {
+          from { opacity: 0; -webkit-transform: translate3d(100%, 0, 0); }
+          to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); }
+        }
+        @keyframes fadeInLeft {
+          from { opacity: 0; transform: translate3d(-100%, 0, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translate3d(0, 20px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes fadeOut {
+          from { opacity: 1; }
+          to { opacity: 0; }
+        }
+        @-webkit-keyframes fadeOut {
+          from { opacity: 1; }
+          to { opacity: 0; }
+        }
+      `;
+
+      const safeUserJs = userJs.replace(/<\/script>/gi, '<\\/script>');
+
+      const docHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style id="streamlabs-base">${baseAnimations}</style>
+  <style id="user-custom-css">${compiledCss}</style>
+</head>
+<body>
+  ${userHtml}
+  <script>
+    try {
+      ${safeUserJs}
+    } catch (e) {
+      console.error('main.js error:', e);
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      document.dispatchEvent(new CustomEvent('onLoad', { detail: {} }));
+    });
+  <\/script>
+</body>
+</html>`;
+
+      state.sandboxReady = false;
+      iframe.onload = () => {
+        state.sandboxReady = true;
+        // Seed initial messages after full reload
+        for (let i = 0; i < 6; i++) {
+          const sample = SAMPLE_MESSAGES[i % SAMPLE_MESSAGES.length];
+          pushMessage(sample);
+        }
+      };
+      iframe.srcdoc = docHtml;
+    }
+
+    function updateCssOnly() {
+      const doc = iframe.contentDocument;
+      if (!doc || !state.sandboxReady) {
+        buildSandboxDocument();
+        return;
+      }
+      const styleEl = doc.getElementById('user-custom-css');
+      if (!styleEl) {
+        buildSandboxDocument();
+        return;
+      }
+      styleEl.textContent = substituteTemplateVars(state.bundle.css, getVariables());
+    }
+
+    function pushMessage({ from, color, role, msg }) {
+      const doc = iframe.contentDocument;
+      if (!doc || !state.sandboxReady) return;
+
+      const logEl = doc.getElementById('log');
+      const tplEl = doc.getElementById('chatlist_item');
+      if (!logEl || !tplEl) return;
+
+      const messageId = 'msg-' + (state.msgSeq++);
+      const renderedHtml = renderMessageContent(msg);
+
+      let itemHtml = tplEl.innerHTML
+        .replace(/\{from\}/g, escapeHtml(from))
+        .replace(/\{messageId\}/g, messageId)
+        .replace(/\{color\}/g, color)
+        .replace(/\{message\}/g, renderedHtml);
+
+      const wrapper = doc.createElement('div');
+      wrapper.innerHTML = itemHtml.trim();
+      const node = wrapper.firstElementChild;
+      if (!node) return;
+
+      const badgesContainer = node.querySelector('.badges');
+      if (badgesContainer) {
+        for (const badgeSrc of getBadgesForRole(role)) {
+          const img = doc.createElement('img');
+          img.className = 'badge';
+          img.src = badgeSrc;
+          badgesContainer.appendChild(img);
+        }
+      }
+
+      logEl.appendChild(node);
+
+      // Keep DOM bounded just like Streamlabs does
+      while (logEl.children.length > 35) {
+        logEl.removeChild(logEl.firstElementChild);
+      }
+
+      doc.dispatchEvent(new CustomEvent('onEventReceived', {
+        detail: {
+          listener: 'message',
+          event: {
+            service: 'twitch',
+            renderedText: renderedHtml,
+            data: {
+              userId: 'user-' + from.toLowerCase(),
+              nick: from.toLowerCase(),
+              displayName: from,
+              text: msg,
+              messageId,
+              tags: {
+                color,
+                badges: role,
+                broadcaster: role === 'broadcaster' ? '1' : '0',
+                mod: role === 'mod' ? '1' : '0',
+                vip: role === 'vip' ? '1' : '0',
+                subscriber: role !== 'viewer' ? '1' : '0'
+              }
+            }
+          }
+        }
+      }));
+    }
+
+    function flashIndicator(label) {
+      liveDot.classList.add('flash');
+      liveText.textContent = label;
+      setTimeout(() => {
+        liveDot.classList.remove('flash');
+        liveText.textContent = 'Live Watching';
+      }, 900);
+    }
+
+    async function fetchBundle(mode = 'full') {
+      const res = await fetch('/api/bundle', { cache: 'no-store' });
+      const data = await res.json();
+      state.bundle = data;
+      fileBadge.textContent = data.cssFile || 'style.css';
+      if (mode === 'css') {
+        updateCssOnly();
+      } else {
+        buildSandboxDocument();
+      }
+    }
+
+    function connectSSE() {
+      const es = new EventSource('/events');
+      es.onopen = () => {
+        liveDot.classList.add('live');
+        liveText.textContent = 'Live Watching';
+      };
+      es.onmessage = async (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'update') {
+          const changed = msg.changed || [];
+          const onlyCssChanged = changed.length > 0 && changed.every(f => f.endsWith('.css'));
+          flashIndicator('Updated: ' + (changed.join(', ') || 'files'));
+          await fetchBundle(onlyCssChanged ? 'css' : 'full');
+        }
+      };
+      es.onerror = () => {
+        liveDot.classList.remove('live');
+        liveText.textContent = 'Reconnecting...';
+      };
+    }
+
+    // Wire UI controls
+    document.querySelectorAll('.bg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const shell = document.getElementById('frame-shell');
+        shell.className = 'chat-frame-shell ' + btn.dataset.bg;
+      });
+    });
+
+    const widthInput = document.getElementById('opt-width');
+    const heightInput = document.getElementById('opt-height');
+    widthInput.addEventListener('input', () => {
+      document.getElementById('val-width').textContent = widthInput.value;
+      document.getElementById('frame-shell').style.width = widthInput.value + 'px';
+    });
+    heightInput.addEventListener('input', () => {
+      document.getElementById('val-height').textContent = heightInput.value;
+      document.getElementById('frame-shell').style.height = heightInput.value + 'px';
+    });
+
+    ['var-fontsize', 'var-textcolor', 'var-bgcolor', 'var-hidedelay'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('val-fontsize').textContent = document.getElementById('var-fontsize').value + 'px';
+        updateCssOnly();
+      });
+    });
+
+    document.getElementById('btn-auto').addEventListener('click', (e) => {
+      state.autoChat = !state.autoChat;
+      e.target.textContent = 'Auto Chat: ' + (state.autoChat ? 'ON' : 'OFF');
+      e.target.classList.toggle('active', state.autoChat);
+    });
+
+    document.getElementById('btn-send-random').addEventListener('click', () => {
+      const sample = SAMPLE_MESSAGES[Math.floor(Math.random() * SAMPLE_MESSAGES.length)];
+      pushMessage(sample);
+    });
+
+    document.getElementById('btn-burst').addEventListener('click', () => {
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => {
+          const sample = SAMPLE_MESSAGES[Math.floor(Math.random() * SAMPLE_MESSAGES.length)];
+          pushMessage(sample);
+        }, i * 160);
+      }
+    });
+
+    document.getElementById('btn-delete-last').addEventListener('click', () => {
+      const logEl = iframe.contentDocument && iframe.contentDocument.getElementById('log');
+      if (logEl && logEl.lastElementChild) {
+        logEl.lastElementChild.classList.add('deleted');
+      }
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      const logEl = iframe.contentDocument && iframe.contentDocument.getElementById('log');
+      if (logEl) logEl.innerHTML = '';
+    });
+
+    document.getElementById('btn-send-custom').addEventListener('click', () => {
+      pushMessage({
+        from: document.getElementById('custom-name').value || 'Viewer',
+        color: document.getElementById('custom-color').value,
+        role: document.getElementById('custom-role').value,
+        msg: document.getElementById('custom-msg').value || 'Hello!'
+      });
+    });
+
+    setInterval(() => {
+      if (state.autoChat && state.sandboxReady) {
+        const sample = SAMPLE_MESSAGES[Math.floor(Math.random() * SAMPLE_MESSAGES.length)];
+        pushMessage(sample);
+      }
+    }, 2800);
+
+    fetchBundle('full').then(connectSSE);
+  </script>
+</body>
+</html>

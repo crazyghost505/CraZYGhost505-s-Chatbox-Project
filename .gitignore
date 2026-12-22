@@ -1,0 +1,14 @@
+# OS junk files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs and dependencies
+*.log
+npm-debug.log*
+node_modules/
+
+# Keep .vscode/settings.json (protects Streamlabs {variables} from CSS auto-format)
+.vscode/*
+!.vscode/settings.json
