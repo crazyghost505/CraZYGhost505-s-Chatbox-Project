@@ -64,7 +64,7 @@ chatbox project/
 - **Glass Bubble ชิดขวา + Top Fade:** กล่องข้อความโปร่งแสงเบลอฉากหลัง ยืดหดตามความยาวข้อความ และเฟดจางที่ขอบบนหน้าจอ
 - **Floating Name Pill:** ป้ายชื่อลอยคร่อมขอบบนของกล่องข้อความ ดึงสีประจำตัวผู้ส่ง (`{color}`) มาเป็นพื้นหลังพร้อมชื่อสีขาวคมชัด และซ่อนช่องว่างอัตโนมัติเมื่อผู้ส่งไม่มี Badge
 - **Message Grouping (`.is-grouped`):** รวมข้อความจากผู้ใช้คนเดิมที่พิมพ์ติดกันภายใน `45` วินาที โดยซ่อนป้ายชื่อซ้ำ
-- **Role Highlights:** ไฮไลต์กรอบและแสงเรืองตามยศ (`Broadcaster` ทอง, `Moderator` เขียว, `VIP` ชมพูม่วง, `Subscriber` ฟ้าม่วง)
+- **Role Highlights:** ไฮไลต์กรอบและแสงเรืองตามยศ รองรับทั้ง Twitch และ YouTube (`Owner / Broadcaster` เหลืองทอง, `Moderator` ฟ้า โดย **YouTube Mod** จะล็อกพื้นหลังป้ายชื่อเป็น `#5E84F1`, `VIP` ชมพูม่วง, `Member / Subscriber` ฟ้าม่วง)
 - **Jumbo Emote (`.emote-only`):** เมื่อข้อความมีเฉพาะ Emote ไม่มีตัวอักษร จะซ่อนกรอบกระจกและขยายเป็นสติกเกอร์ลอยขนาด `2.2rem`
 - **YouTube Emotes Support:** รองรับ **YouTube Global Emotes (100 ตัว)** + โหลด Unicode Shortcode เพิ่มเติมอัตโนมัติ และใส่ **Member Emotes** ของช่องตัวเองเพิ่มได้ (รองรับชื่อภาษาไทย เช่น `:_อะไรรร:`)
 
@@ -84,7 +84,7 @@ chatbox project/
 | **4. สีพื้นหลัง Glass Bubble** | ความเข้มและความเบลอของกระจก | `#log>div { background: ...; backdrop-filter: blur(12px) ... }` |
 | **5. ป้ายชื่อผู้ส่ง** | ระยะลอยทับขอบ, ความมน, สีชื่อ | `#log .meta { margin: -1rem 0 0; }` / `.name { color: #ffffff; }` |
 | **7. รวมข้อความคนเดิม** | ระยะห่างเมื่อข้อความต่อกัน | `#log>div.is-grouped { margin-top: -0.9rem; }` |
-| **8. สียศ** | สีขอบและแสงเรืองของแต่ละยศ | `.role-broadcaster`, `.role-mod`, `.role-vip`, `.role-sub` |
+| **8. สียศ** | สีขอบ, แสงเรืองแต่ละยศ และสีป้ายชื่อ YouTube Mod | `.role-broadcaster`, `.role-mod`, `.role-yt-mod .meta` (`#5E84F1`), `.role-vip`, `.role-sub` |
 | **9. ขนาด Jumbo Emote** | ขนาดสติกเกอร์เมื่อส่งเฉพาะ Emote | `#log>div.emote-only .emote img { height: 2.2rem; }` |
 
 > [!TIP]
@@ -141,7 +141,7 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
   ```
   แล้วเปิดเบราว์เซอร์ไปที่ **`http://localhost:3456`**
 
-ตัวจำลองสามารถเปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ยิงข้อความภาษาไทย + Emote + Role และเห็นการแก้ไฟล์สดๆ ทันทีที่กด Save *(ปัจจุบัน `preview/server.js` ชี้ไปที่โฟลเดอร์ `chatbox-right/` เป็นค่าเริ่มต้น)*
+ตัวจำลองสามารถเปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ทดสอบ Role (`Viewer`, `Subscriber / YT Member`, `VIP`, `Moderator`, `YouTube Moderator`, `Broadcaster / YT Owner`), ยิงข้อความภาษาไทย + Emote และเห็นการแก้ไฟล์สดๆ ทันทีที่กด Save *(ปัจจุบัน `preview/server.js` ชี้ไปที่โฟลเดอร์ `chatbox-right/` เป็นค่าเริ่มต้น)*
 
 ---
 

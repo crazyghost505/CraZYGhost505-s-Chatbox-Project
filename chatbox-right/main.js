@@ -271,58 +271,140 @@ function isEmoteOnlyMessage(messageEl) {
 }
 
 /**
- * ตรวจจับยศของผู้ส่งจากข้อมูล Event ของ Streamlabs และรูป Badge
+ * แปลงข้อมูล badges (ได้ทั้ง string, array, object) เป็นชุดคำตัวพิมพ์เล็ก
+ */
+function extractBadgeTokens(rawBadges) {
+    const tokens = [];
+    if (!rawBadges) return tokens;
+
+    if (typeof rawBadges === 'string') {
+        tokens.push(rawBadges.toLowerCase());
+    } else if (Array.isArray(rawBadges)) {
+        for (const item of rawBadges) {
+            if (typeof item === 'string') {
+                tokens.push(item.toLowerCase());
+            } else if (item && typeof item === 'object') {
+                if (item.type) tokens.push(String(item.type).toLowerCase());
+                if (item.name) tokens.push(String(item.name).toLowerCase());
+                if (item.id) tokens.push(String(item.id).toLowerCase());
+            }
+        }
+    } else if (typeof rawBadges === 'object') {
+        for (const [k, v] of Object.entries(rawBadges)) {
+            if (v) tokens.push(k.toLowerCase());
+        }
+    }
+    return tokens;
+}
+
+function isTruthyFlag(val) {
+    return val === true || val === 1 || val === '1' || val === 'true';
+}
+
+/**
+ * ตรวจจับยศของผู้ส่งจากข้อมูล Event ของ Streamlabs (รองรับทั้ง Twitch และ YouTube) และรูป Badge
  */
 function detectRoleClass(detail, itemEl) {
-    const eventData = (detail && detail.event && detail.event.data) || {};
-    const tags = (detail && detail.tags) || eventData.tags || {};
-    const badgesText = typeof tags.badges === 'string' ? tags.badges.toLowerCase() : '';
+    const eventObj = (detail && detail.event) || {};
+    const eventData = eventObj.data || {};
+    const tags = (detail && detail.tags) || eventData.tags || eventObj.tags || {};
 
-    // ตรวจจาก src ของรูป badge เผื่อแพลตฟอร์มที่ไม่ส่ง tags (เช่น YouTube)
-    const badgeSrcs = Array.from(itemEl.querySelectorAll('.badge'))
-        .map((img) => (img.getAttribute('src') || '').toLowerCase())
+    const badgeTokens = [
+        ...extractBadgeTokens(tags.badges),
+        ...extractBadgeTokens(detail && detail.badges),
+        ...extractBadgeTokens(eventObj.badges),
+        ...extractBadgeTokens(eventData.badges)
+    ].join(' ');
+
+    // ตรวจจาก src / alt / title / class ของรูป badge (ช่วยจับยศ YouTube ได้แม่นยำขึ้น)
+    const badgeDomInfo = Array.from(itemEl.querySelectorAll('.badge'))
+        .map((img) => [
+            img.getAttribute('src') || '',
+            img.getAttribute('alt') || '',
+            img.getAttribute('title') || '',
+            img.className || ''
+        ].join(' ').toLowerCase())
         .join(' ');
 
+    const combinedText = badgeTokens + ' ' + badgeDomInfo;
+
+    // 1. เจ้าของช่อง (Twitch Broadcaster / YouTube Owner)
     if (
-        (detail && detail.owner === true) ||
-        tags.broadcaster === '1' ||
-        badgesText.includes('broadcaster') ||
-        badgeSrcs.includes('broadcaster')
+        isTruthyFlag(detail && detail.owner) ||
+        isTruthyFlag(eventObj.owner) ||
+        isTruthyFlag(eventData.owner) ||
+        isTruthyFlag(tags.broadcaster) ||
+        isTruthyFlag(tags.owner) ||
+        combinedText.includes('broadcaster') ||
+        combinedText.includes('owner') ||
+        combinedText.includes('creator')
     ) {
         return 'role-broadcaster';
     }
 
+    // 2. ผู้ดูแล (Twitch & YouTube Moderator)
     if (
-        (detail && detail.moderator === true) ||
-        tags.mod === '1' ||
-        badgesText.includes('moderator') ||
-        badgesText.includes('mod') ||
-        badgeSrcs.includes('moderator')
+        isTruthyFlag(detail && detail.moderator) ||
+        isTruthyFlag(eventObj.moderator) ||
+        isTruthyFlag(eventData.moderator) ||
+        isTruthyFlag(tags.mod) ||
+        isTruthyFlag(tags.moderator) ||
+        /\bmod\b/.test(combinedText) ||
+        combinedText.includes('moderator')
     ) {
         return 'role-mod';
     }
 
+    // 3. VIP (Twitch VIP)
     if (
-        tags.vip === '1' ||
-        badgesText.includes('vip') ||
-        badgeSrcs.includes('vip')
+        isTruthyFlag(tags.vip) ||
+        /\bvip\b/.test(combinedText)
     ) {
         return 'role-vip';
     }
 
+    // 4. สมาชิก (Twitch Subscriber / YouTube Member & Sponsor)
     if (
-        (detail && detail.subscriber === true) ||
-        tags.subscriber === '1' ||
-        badgesText.includes('subscriber') ||
-        badgesText.includes('founder') ||
-        badgesText.includes('sub') ||
-        badgeSrcs.includes('subscriber') ||
-        badgeSrcs.includes('member')
+        isTruthyFlag(detail && detail.subscriber) ||
+        isTruthyFlag(eventObj.subscriber) ||
+        isTruthyFlag(eventData.subscriber) ||
+        isTruthyFlag(tags.subscriber) ||
+        isTruthyFlag(tags.member) ||
+        isTruthyFlag(tags.sponsor) ||
+        combinedText.includes('subscriber') ||
+        combinedText.includes('founder') ||
+        combinedText.includes('member') ||
+        combinedText.includes('sponsor') ||
+        /\bsub\b/.test(combinedText)
     ) {
         return 'role-sub';
     }
 
     return '';
+}
+
+function isYoutubePlatform(detail, itemEl) {
+    const eventObj = (detail && detail.event) || {};
+    const eventData = eventObj.data || {};
+    const serviceText = [
+        detail && detail.service,
+        detail && detail.platform,
+        eventObj.service,
+        eventObj.platform,
+        eventData.service,
+        eventData.platform
+    ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+    if (serviceText.includes('youtube')) return true;
+
+    const badgeSrcs = Array.from(itemEl.querySelectorAll('.badge'))
+        .map((img) => (img.getAttribute('src') || '').toLowerCase())
+        .join(' ');
+
+    return badgeSrcs.includes('youtube') || badgeSrcs.includes('yt3.ggpht') || badgeSrcs.includes('gstatic');
 }
 
 /**
@@ -364,6 +446,9 @@ function enhanceMessageItem(itemEl, detail) {
     const roleClass = detectRoleClass(detail, itemEl);
     if (roleClass) {
         itemEl.classList.add(roleClass);
+        if (roleClass === 'role-mod' && isYoutubePlatform(detail, itemEl)) {
+            itemEl.classList.add('role-yt-mod');
+        }
     }
 }
 
