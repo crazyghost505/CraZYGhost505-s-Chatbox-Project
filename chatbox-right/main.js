@@ -118,7 +118,7 @@ const GROUP_WINDOW_MS = 45000;
 const emoteLookupMap = new Map();
 
 function normalizeEmoteKey(rawKey) {
-    const trimmed = String(rawKey || '').trim().toLowerCase();
+    const trimmed = String(rawKey || '').normalize('NFC').trim().toLowerCase();
     if (!trimmed) return '';
     const withLeading = trimmed.startsWith(':') ? trimmed : ':' + trimmed;
     return withLeading.endsWith(':') ? withLeading : withLeading + ':';
@@ -198,7 +198,7 @@ function replaceYoutubeEmotes(messageEl) {
 
         while ((match = shortcodeRegex.exec(text)) !== null) {
             const fullCode = match[0];
-            const url = emoteLookupMap.get(fullCode.toLowerCase());
+            const url = emoteLookupMap.get(fullCode.normalize('NFC').toLowerCase());
             if (!url) {
                 // เลื่อนไปตรวจหลัง : ตัวแรก เผื่อ : ปิดอันนี้เป็น : เปิดของ Emote ถัดไป
                 shortcodeRegex.lastIndex = match.index + 1;
@@ -452,31 +452,85 @@ function enhanceMessageItem(itemEl, detail) {
     }
 }
 
+// เก็บข้อมูล event ชั่วคราวเผื่อ Streamlabs เพิ่ม DOM เข้า #log ช้ากว่าจังหวะ onEventReceived
+const pendingEventById = new Map();
+let lastEventDetail = null;
+
+function resolveMessageId(detail) {
+    const eventObj = (detail && detail.event) || {};
+    const eventData = eventObj.data || {};
+    return (
+        (detail && (detail.messageId || detail.msgId)) ||
+        eventObj.messageId ||
+        eventObj.msgId ||
+        eventData.messageId ||
+        eventData.msgId ||
+        ''
+    );
+}
+
+function findUnenhancedTarget(messageId) {
+    if (messageId) {
+        const matched = document.querySelector('#log > div[data-id="' + messageId + '"]');
+        if (matched && matched.dataset.enhanced !== '1') return matched;
+    }
+    const unenhanced = document.querySelectorAll('#log > div:not([data-enhanced="1"])');
+    return unenhanced.length > 0 ? unenhanced[unenhanced.length - 1] : null;
+}
+
+function startLogObserver() {
+    const logEl = document.getElementById('log');
+    if (!logEl || typeof MutationObserver === 'undefined') return;
+
+    const observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (!node || node.nodeType !== 1 || node.tagName !== 'DIV') continue;
+                if (node.dataset.enhanced === '1') continue;
+
+                const msgId = node.dataset.id || '';
+                const detail = (msgId && pendingEventById.get(msgId)) || lastEventDetail || {};
+                if (msgId) pendingEventById.delete(msgId);
+                enhanceMessageItem(node, detail);
+            }
+        }
+    });
+
+    observer.observe(logEl, { childList: true });
+}
+
 document.addEventListener('onLoad', function (_obj) {
     loadYoutubeGlobalManifest();
+    startLogObserver();
 });
 
 document.addEventListener('onEventReceived', function (obj) {
     const detail = (obj && obj.detail) || {};
-    const eventData = (detail.event && detail.event.data) || {};
-    const messageId = detail.messageId || eventData.messageId;
+    const messageId = resolveMessageId(detail);
+    lastEventDetail = detail;
 
-    const findTarget = () => {
-        if (messageId) {
-            const matched = document.querySelector('#log > div[data-id="' + messageId + '"]');
-            if (matched) return matched;
+    if (messageId) {
+        pendingEventById.set(String(messageId), detail);
+        if (pendingEventById.size > 50) {
+            const firstKey = pendingEventById.keys().next().value;
+            pendingEventById.delete(firstKey);
         }
-        return document.querySelector('#log > div:last-child');
+    }
+
+    const tryEnhance = () => {
+        const target = findUnenhancedTarget(messageId);
+        if (target) {
+            if (messageId) pendingEventById.delete(String(messageId));
+            enhanceMessageItem(target, detail);
+            return true;
+        }
+        return false;
     };
 
-    const target = findTarget();
-    if (target) {
-        enhanceMessageItem(target, detail);
-    } else {
+    if (!tryEnhance()) {
         requestAnimationFrame(() => {
-            const deferredTarget = findTarget();
-            if (deferredTarget) {
-                enhanceMessageItem(deferredTarget, detail);
+            if (!tryEnhance()) {
+                setTimeout(tryEnhance, 50);
             }
         });
     }
