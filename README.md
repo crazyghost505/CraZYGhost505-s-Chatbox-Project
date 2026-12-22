@@ -22,7 +22,8 @@ chatbox project/
 ├── chatbox-right/              # รูปแบบที่ 1: Glass Bubble ชิดขวา
 │   ├── index.html              # วางในแท็บ HTML ของ Streamlabs
 │   ├── style.css               # วางในแท็บ CSS ของ Streamlabs
-│   └── main.js                 # วางในแท็บ JS ของ Streamlabs
+│   ├── main.js                 # วางในแท็บ JS ของ Streamlabs
+│   └── preview.jpg             # ภาพตัวอย่างของธีม (สำหรับแสดงบน GitHub)
 │
 ├── preview/                    # ตัวจำลอง Live Preview ในเครื่อง (ไม่ต้องลง package เพิ่ม)
 │   ├── server.js
@@ -54,6 +55,10 @@ chatbox project/
 ## คู่มือปรับแต่งแต่ละรูปแบบ
 
 ### 1. [`chatbox-right`](./chatbox-right) — Glass Bubble Right
+
+<p align="center">
+  <img src="./chatbox-right/preview.jpg" alt="chatbox-right preview" width="360" />
+</p>
 
 #### ฟีเจอร์ที่มีมาให้
 - **Glass Bubble ชิดขวา + Top Fade:** กล่องข้อความโปร่งแสงเบลอฉากหลัง ยืดหดตามความยาวข้อความ และเฟดจางที่ขอบบนหน้าจอ
@@ -149,6 +154,7 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
    - `index.html` (Custom HTML)
    - `style.css` (Custom CSS)
    - `main.js` (Custom JS — ถ้ามี)
+   - `preview.jpg` หรือ `preview.png` (ภาพตัวอย่างสำหรับแสดงใน `README.md`)
 3. **อัปเดต `README.md`:**
    - เพิ่มแถวธีมใหม่ในตาราง **รายการรูปแบบ Chatbox (Themes)** ด้านบน
    - เพิ่มหัวข้อย่อยใหม่ในหมวด **คู่มือปรับแต่งแต่ละรูปแบบ** พร้อมระบุตัวแปรหรือจุดปรับแต่งสำคัญของธีมนั้น
