@@ -1,16 +1,18 @@
 # CraZYGhost505's Chatbox Project
 
-แหล่งรวมโค้ดธีม **Streamlabs Chat Box** (Custom HTML / CSS / JS) สำหรับสตรีมเมอร์ รองรับทั้งภาษาไทยและภาษาอังกฤษ ออกแบบให้สามารถเพิ่มรูปแบบ Chatbox ใหม่ๆ แยกเป็นโฟลเดอร์ได้ในอนาคต พร้อมตัวจำลอง **Live Preview Simulator** สำหรับแก้ไขและดูผลแบบเรียลไทม์ในเครื่อง
+แหล่งรวมโค้ดธีม **Streamlabs Chat Box** (Custom HTML / CSS / JS) สำหรับสตรีมเมอร์ รองรับทั้งภาษาไทยและภาษาอังกฤษ ออกแบบให้สามารถเพิ่มรูปแบบ Chatbox ใหม่ๆ แยกเป็นโฟลเดอร์ได้ในอนาคต พร้อมตัวจำลอง **Live Preview Simulator** สำหรับแก้ไขและดูผลแบบเรียลไทม์ทั้งบนเว็บและในเครื่อง
+
+> **[ทดลองพรีวิวออนไลน์ทันที (Live Preview)](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html)** — เลือกสลับธีม, ปรับขนาด, สี, ฟอนต์ และจำลองแชทได้โดยตรงบนเบราว์เซอร์
 
 ---
 
 ## รายการรูปแบบ Chatbox (Themes)
 
-| โฟลเดอร์ | ชื่อรูปแบบ | สถานะ | จุดเด่น |
-|---|---|---|---|
-| [`chatbox-right/`](./chatbox-right) | **Glass Bubble Right** | พร้อมใช้งาน | ชิดขวา, กล่องกระจกเบลอ, ป้ายชื่อลอยสีประจำตัว, เฟดขอบบน, รวมข้อความคนเดิม, ไฮไลต์ยศ, Jumbo Emote และ YouTube Emotes |
-| [`chatbox-left/`](./chatbox-left) | **Glass Bubble Left** | พร้อมใช้งาน | ชิดซ้าย (Mirror จาก `chatbox-right`), เข้าจากซ้าย (`fadeInLeft`), ป้ายชื่อและแถบยศชิดซ้าย, ครบทุกฟีเจอร์ JS/YouTube Emotes เหมือนกัน |
-| *(ธีมในอนาคต)* | *เช่น `chatbox-minimal/`, `chatbox-center/`* | วางแผนเพิ่มเติม | เพิ่มโฟลเดอร์ใหม่ตามโครงสร้างมาตรฐานด้านล่างได้ทันที |
+| โฟลเดอร์ | ชื่อรูปแบบ | สถานะ | พรีวิวออนไลน์ | จุดเด่น |
+|---|---|---|---|---|
+| [`chatbox-right/`](./chatbox-right) | **Glass Bubble Right** | พร้อมใช้งาน | [เปิดพรีวิว](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html?theme=chatbox-right) | ชิดขวา, กล่องกระจกเบลอ, ป้ายชื่อลอยสีประจำตัว, เฟดขอบบน, รวมข้อความคนเดิม, ไฮไลต์ยศ, Jumbo Emote และ YouTube Emotes |
+| [`chatbox-left/`](./chatbox-left) | **Glass Bubble Left** | พร้อมใช้งาน | [เปิดพรีวิว](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html?theme=chatbox-left) | ชิดซ้าย (Mirror จาก `chatbox-right`), เข้าจากซ้าย (`fadeInLeft`), ป้ายชื่อและแถบยศชิดซ้าย, ครบทุกฟีเจอร์ JS/YouTube Emotes เหมือนกัน |
+| *(ธีมในอนาคต)* | *เช่น `chatbox-minimal/`, `chatbox-center/`* | วางแผนเพิ่มเติม | - | เพิ่มโฟลเดอร์ใหม่ตามโครงสร้างมาตรฐานด้านล่างได้ทันที |
 
 ---
 
@@ -151,13 +153,11 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
 
 ## พรีวิวออนไลน์บน GitHub (`preview.html`)
 
-โปรเจกต์นี้มีไฟล์ [`preview.html`](./preview.html) ที่มีฟีเจอร์เหมือนตัวจำลองในเครื่องทุกประการ สำหรับเปิดทดสอบธีมและปรับแต่งค่าบนเว็บ GitHub ได้ทันที:
-
-- **เปิดผ่าน GitHub Pages (แนะนำ):**
-  1. ไปที่ **Settings → Pages** ของ Repository บน GitHub
-  2. เลือก Source เป็น **Deploy from a branch** (`main` / `/ (root)`) แล้วกด **Save**
-  3. เปิดลิงก์ `https://<username>.github.io/<repo>/preview.html` (หรือระบุธีมล่วงหน้าด้วย `?theme=chatbox-left`)
-- **เปิดผ่าน `htmlpreview.github.io`:** รองรับการดึงไฟล์จาก `raw.githubusercontent.com` อัตโนมัติเมื่อเปิดลิงก์ผ่าน `https://htmlpreview.github.io/?<ลิงก์ไฟล์_preview.html_บน_GitHub>`
+เปิดทดลองปรับแต่งธีมและจำลองแชทได้ทันทีโดยไม่ต้องติดตั้งอะไรเพิ่มที่:
+- **หน้าหลัก (เลือกธีมจาก Dropdown):** [https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html)
+- **เปิดดูธีมชิดขวา (`chatbox-right`):** [preview.html?theme=chatbox-right](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html?theme=chatbox-right)
+- **เปิดดูธีมชิดซ้าย (`chatbox-left`):** [preview.html?theme=chatbox-left](https://crazyghost505.github.io/CraZYGhost505-s-Chatbox-Project/preview.html?theme=chatbox-left)
+- *(รองรับการเปิดผ่าน `htmlpreview.github.io` ด้วยเช่นกัน)*
 
 ---
 
