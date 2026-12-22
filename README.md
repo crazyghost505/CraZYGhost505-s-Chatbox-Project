@@ -34,6 +34,8 @@ chatbox project/
 ├── preview/                    # ตัวจำลอง Live Preview ในเครื่อง (ไม่ต้องลง package เพิ่ม)
 │   ├── server.js               # สแกนโฟลเดอร์ธีมทั้งหมดในโปรเจกต์อัตโนมัติ
 │   └── index.html              # มี Dropdown ให้สลับทดสอบแต่ละโฟลเดอร์ได้ทันที
+├── preview.html                # หน้า Preview แบบ Static สำหรับเปิดเล่นบน GitHub Pages ได้เลย
+├── themes.json                 # รายชื่อโฟลเดอร์ธีมสำหรับหน้า preview.html
 ├── start-preview.cmd           # ดับเบิลคลิกเพื่อเปิด Live Preview บน Windows
 ├── .vscode/settings.json       # ปิด Format on Save เฉพาะไฟล์ CSS เพื่อกัน {ตัวแปร} Streamlabs เสีย
 ├── .gitignore                  # กันไฟล์ขยะของระบบและคง .vscode/settings.json ไว้
@@ -147,6 +149,18 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
 
 ---
 
+## พรีวิวออนไลน์บน GitHub (`preview.html`)
+
+โปรเจกต์นี้มีไฟล์ [`preview.html`](./preview.html) ที่มีฟีเจอร์เหมือนตัวจำลองในเครื่องทุกประการ สำหรับเปิดทดสอบธีมและปรับแต่งค่าบนเว็บ GitHub ได้ทันที:
+
+- **เปิดผ่าน GitHub Pages (แนะนำ):**
+  1. ไปที่ **Settings → Pages** ของ Repository บน GitHub
+  2. เลือก Source เป็น **Deploy from a branch** (`main` / `/ (root)`) แล้วกด **Save**
+  3. เปิดลิงก์ `https://<username>.github.io/<repo>/preview.html` (หรือระบุธีมล่วงหน้าด้วย `?theme=chatbox-left`)
+- **เปิดผ่าน `htmlpreview.github.io`:** รองรับการดึงไฟล์จาก `raw.githubusercontent.com` อัตโนมัติเมื่อเปิดลิงก์ผ่าน `https://htmlpreview.github.io/?<ลิงก์ไฟล์_preview.html_บน_GitHub>`
+
+---
+
 ## ทดสอบแก้ไขในเครื่องแบบ Real-time (Live Preview)
 
 ต้องติดตั้ง **Node.js** (แนะนำ v18 ขึ้นไป ไม่ต้องลง `npm install` เพิ่ม):
@@ -172,7 +186,9 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
    - `style.css` (Custom CSS)
    - `main.js` (Custom JS — ถ้ามี)
    - `preview.jpg` หรือ `preview.png` (ภาพตัวอย่างสำหรับแสดงใน `README.md`)
-3. **ทดสอบใน Live Preview:** เมื่อโฟลเดอร์ใหม่มี `index.html` และ `style.css` ตัว `preview/server.js` จะสแกนเจอและเพิ่มเข้า **Dropdown (`Chatbox Theme`)** ให้อัตโนมัติทันที
+3. **ทดสอบและอัปเดตรายชื่อธีม:**
+   - เมื่อโฟลเดอร์ใหม่มี `index.html` และ `style.css` ตัว `preview/server.js` ในเครื่องจะสแกนเจออัตโนมัติ
+   - เพิ่มชื่อโฟลเดอร์ใหม่ลงใน [`themes.json`](./themes.json) เพื่อให้หน้า [`preview.html`](./preview.html) บน GitHub แสดงใน Dropdown ด้วยทันที
 4. **อัปเดต `README.md`:**
    - เพิ่มแถวธีมใหม่ในตาราง **รายการรูปแบบ Chatbox (Themes)** ด้านบน
    - เพิ่มหัวข้อย่อยใหม่ในหมวด **คู่มือปรับแต่งแต่ละรูปแบบ** พร้อมระบุตัวแปรหรือจุดปรับแต่งสำคัญของธีมนั้น
