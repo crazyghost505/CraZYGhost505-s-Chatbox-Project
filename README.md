@@ -74,7 +74,9 @@ chatbox project/
 #### ฟีเจอร์ที่มีมาให้
 - **Glass Bubble ชิดขวา + Top Fade:** กล่องข้อความโปร่งแสงเบลอฉากหลัง ยืดหดตามความยาวข้อความ และเฟดจางที่ขอบบนหน้าจอ
 - **Floating Name Pill:** ป้ายชื่อลอยคร่อมขอบบนของกล่องข้อความ ดึงสีประจำตัวผู้ส่ง (`{color}`) มาเป็นพื้นหลังพร้อมชื่อสีขาวคมชัด และซ่อนช่องว่างอัตโนมัติเมื่อผู้ส่งไม่มี Badge
-- **Message Grouping (`.is-grouped`):** รวมข้อความจากผู้ใช้คนเดิมที่พิมพ์ติดกันภายใน `45` วินาที โดยซ่อนป้ายชื่อซ้ำ
+- **Message Grouping (`.is-grouped`):** รวมข้อความจากผู้ใช้คนเดิมที่พิมพ์ติดกันภายใน `45` วินาที โดยซ่อนป้ายชื่อซ้ำ และถ้าข้อความหัวกลุ่มเฟดหายหรือถูกลบ ระบบจะดันป้ายชื่อขึ้นมาแสดงบนข้อความถัดไปให้อัตโนมัติ (`.is-promoted`) เพื่อให้รู้เสมอว่าใครเป็นคนพิมพ์
+- **Group-Synced Hide Delay & 3-Minute Idle Fade:** อ้างอิงเวลา `{message_hide_delay}` ของ Streamlabs จากข้อความสุดท้ายในกลุ่มแล้วเฟดหายพร้อมกันทั้งกลุ่มโดยไม่กระทบกลุ่มใหม่ของคนเดิม และหากแชทไม่มีความเคลื่อนไหวครบ `3` นาที (`IDLE_CHAT_HIDE_MS = 180000`) กล่องแชททั้งหมดจะค่อยๆ เฟดหายไป
+- **Smooth Delete & Timeout Animation:** รองรับอีเวนต์ลบรายข้อความ (`delete-message`) และลบทั้งผู้ใช้เมื่อถูก Timeout (`delete-messages`) พร้อมอนิเมชั่นหดกล่องที่ถูกลบแล้วเลื่อนข้อความด้านบนลงมาด้านล่างอย่างนุ่มนวล
 - **Role Highlights:** ไฮไลต์กรอบและแสงเรืองตามยศ รองรับทั้ง Twitch และ YouTube (`Owner / Broadcaster` เหลืองทอง, `Moderator` ฟ้า โดย **YouTube Mod** จะล็อกพื้นหลังป้ายชื่อเป็น `#5E84F1`, `VIP` ชมพูม่วง, `Member / Subscriber` ฟ้าม่วง)
 - **Jumbo Emote (`.emote-only`):** เมื่อข้อความมีเฉพาะ Emote ไม่มีตัวอักษร จะซ่อนกรอบกระจกและขยายเป็นสติกเกอร์ลอยขนาด `2.2rem`
 - **YouTube Emotes Support:** รองรับ **YouTube Global Emotes (100 ตัว)** + โหลด Unicode Shortcode เพิ่มเติมอัตโนมัติ และใส่ **Member Emotes** ของช่องตัวเองเพิ่มได้ (รองรับชื่อภาษาไทย เช่น `:_อะไรรร:`)
@@ -134,16 +136,17 @@ const CHANNEL_EMOTES = {
 
 </details>
 
-ปรับระยะเวลาการรวมข้อความจากคนเดิมได้ที่ `GROUP_WINDOW_MS` (หน่วยมิลลิวินาที):
+ปรับระยะเวลาการรวมข้อความจากคนเดิมและเวลาซ่อนแชทเมื่อไม่มีความเคลื่อนไหวได้ที่ `GROUP_WINDOW_MS` และ `IDLE_CHAT_HIDE_MS` (หน่วยมิลลิวินาที):
 ```javascript
-const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วินาที
+const GROUP_WINDOW_MS = 45000;     // ค่าเริ่มต้น 45 วินาที
+const IDLE_CHAT_HIDE_MS = 180000;  // ค่าเริ่มต้น 3 นาที (ซ่อนทั้งกล่องแชทเมื่อเงียบครบ 3 นาที)
 ```
 
 ---
 
 ### 2. [`chatbox-left`](./chatbox-left) — Glass Bubble Left
 
-ใช้ฟีเจอร์, โครงสร้าง HTML, การตั้งค่า `CHANNEL_EMOTES` และ `GROUP_WINDOW_MS` ใน [`chatbox-left/main.js`](./chatbox-left/main.js) เหมือนกับ `chatbox-right` ทุกประการ โดยปรับ CSS ใน [`chatbox-left/style.css`](./chatbox-left/style.css) ให้จัดชิดซ้ายแทน:
+ใช้ฟีเจอร์ (รวมถึง Group-Synced Hide Delay, 3-Minute Idle Fade, Promoted Group Headers และ Smooth Delete Animation), โครงสร้าง HTML, การตั้งค่า `CHANNEL_EMOTES`, `GROUP_WINDOW_MS` และ `IDLE_CHAT_HIDE_MS` ใน [`chatbox-left/main.js`](./chatbox-left/main.js) เหมือนกับ `chatbox-right` ทุกประการ โดยปรับ CSS ใน [`chatbox-left/style.css`](./chatbox-left/style.css) ให้จัดชิดซ้ายแทน:
 
 - กล่องข้อความและป้ายชื่อชิดซ้าย (`align-items: flex-start`, `text-align: left`)
 - แอนิเมชันเข้าจากฝั่งซ้าย (`fadeInLeft`) และมุมหางกล่องชี้ซ้าย (`border-radius: 0.25rem 1rem 1rem 1rem`)
@@ -172,7 +175,7 @@ const GROUP_WINDOW_MS = 45000; // ค่าเริ่มต้น 45 วิน
   ```
   แล้วเปิดเบราว์เซอร์ไปที่ **`http://localhost:3456`**
 
-ตัวจำลองสามารถเลือกสลับธีมจาก **Dropdown (`Chatbox Theme`)** ตามโฟลเดอร์จริงที่มีอยู่ในโปรเจกต์ได้ทันที, เปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ทดสอบ Role (`Viewer`, `Subscriber / YT Member`, `VIP`, `Moderator`, `YouTube Moderator`, `Broadcaster / YT Owner`), ยิงข้อความภาษาไทย + Emote และเห็นการแก้ไฟล์ของธีมที่เลือกอยู่สดๆ ทันทีที่กด Save
+ตัวจำลองสามารถเลือกสลับธีมจาก **Dropdown (`Chatbox Theme`)** ตามโฟลเดอร์จริงที่มีอยู่ในโปรเจกต์ได้ทันที, เปลี่ยนพื้นหลังทดสอบ (`Checker`, `Dark Scene`, `Bright Scene`, `Chroma Green`), ปรับขนาดกรอบ OBS, ปรับ `{font_size}` / `{text_color}`, ตั้งค่าเวลาการหายของแชทแบบ Streamlabs (`Always Show` / `{message_hide_delay}`), ทดสอบสถานะแชทเงียบ (`Test 3m Idle Fade`), ยิงข้อความสแปมต่อเนื่อง (`Send x3 (Group/Spam)`), ทดสอบ Role (`Viewer`, `Subscriber / YT Member`, `VIP`, `Moderator`, `YouTube Moderator`, `Broadcaster / YT Owner`), **คลิกที่กล่องข้อความบนหน้าจอพรีวิวโดยตรง** หรือเลือกจากรายการเพื่อลบรายข้อความ / Timeout ผู้ใช้ดูอนิเมชั่นหดและเลื่อนข้อความลง และเห็นการแก้ไฟล์ของธีมที่เลือกอยู่สดๆ ทันทีที่กด Save
 
 ---
 

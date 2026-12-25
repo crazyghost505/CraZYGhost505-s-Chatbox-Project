@@ -114,6 +114,79 @@ const YOUTUBE_GLOBAL_EMOTES = {
 // เวลาสูงสุด (มิลลิวินาที) ที่จะรวมข้อความของคนเดิมเข้าด้วยกัน (45 วินาที)
 const GROUP_WINDOW_MS = 45000;
 
+// เวลาที่ไม่มีข้อความใหม่เลย ก่อนซ่อนกล่องแชททั้งหมด (3 นาที)
+const IDLE_CHAT_HIDE_MS = 180000;
+
+// เก็บข้อมูลแต่ละกลุ่มข้อความเพื่อคุมเวลาเฟดหายพร้อมกันจากข้อความสุดท้ายของกลุ่ม
+let groupSeq = 0;
+const groupStates = new Map();
+
+function parseHideDelayMs() {
+    if (typeof window === 'undefined' || !window.getComputedStyle || !document.documentElement) {
+        return Infinity;
+    }
+    const raw = window.getComputedStyle(document.documentElement).getPropertyValue('--message-hide-delay');
+    const val = String(raw || '').trim().toLowerCase();
+    if (!val || val === 'never' || val === 'none' || val === 'always' || val.includes('{')) {
+        return Infinity;
+    }
+    const match = val.match(/^(\d+(?:\.\d+)?)(ms|s)?$/);
+    if (!match) return Infinity;
+    const num = parseFloat(match[1]);
+    const unit = match[2] || 's';
+    const ms = unit === 'ms' ? num : num * 1000;
+    if (!Number.isFinite(ms) || ms <= 0 || ms >= 3600000) {
+        return Infinity;
+    }
+    return ms;
+}
+
+function scheduleGroupHide(groupId) {
+    const state = groupStates.get(groupId);
+    if (!state || state.fading) return;
+
+    clearTimeout(state.hideTimer);
+    clearTimeout(state.expireTimer);
+
+    const hideDelayMs = parseHideDelayMs();
+    if (!Number.isFinite(hideDelayMs)) return;
+
+    state.hideTimer = setTimeout(() => {
+        state.fading = true;
+        for (const member of state.members) {
+            if (!member || !member.isConnected) continue;
+            member.dataset.fadingOut = '1';
+            member.classList.add('is-group-fading');
+        }
+        syncGroupHeaders();
+
+        state.expireTimer = setTimeout(() => {
+            for (const member of state.members) {
+                if (!member) continue;
+                member.classList.add('is-group-expired');
+            }
+            groupStates.delete(groupId);
+            syncGroupHeaders();
+        }, 550);
+    }, hideDelayMs);
+}
+
+function assignItemToGroup(itemEl, prevGroupEl) {
+    let groupId = prevGroupEl && prevGroupEl.dataset ? prevGroupEl.dataset.groupId : '';
+    let state = groupId ? groupStates.get(groupId) : null;
+
+    // ถ้าไม่มีกลุ่มเดิม หรือกลุ่มเดิมเริ่มเฟดหายแล้ว ให้สร้างกลุ่มใหม่ (ไม่ปนกับกลุ่มเก่า)
+    if (!state || state.fading) {
+        groupId = 'grp-' + (++groupSeq);
+        state = { members: new Set(), hideTimer: null, expireTimer: null, fading: false };
+        groupStates.set(groupId, state);
+    }
+
+    itemEl.dataset.groupId = groupId;
+    state.members.add(itemEl);
+    scheduleGroupHide(groupId);
+}
+
 // ตารางรวม Emote สำหรับค้นหาเร็ว (คีย์ถูกแปลงเป็น ':name:' ตัวพิมพ์เล็กทั้งหมด)
 const emoteLookupMap = new Map();
 
@@ -232,18 +305,164 @@ function replaceYoutubeEmotes(messageEl) {
     }
 }
 
+function isItemHiddenOrFading(el) {
+    if (!el) return true;
+    if (
+        el.classList.contains('deleted') ||
+        el.classList.contains('is-deleting') ||
+        el.classList.contains('is-deleted-collapsed') ||
+        el.classList.contains('is-idle-expired') ||
+        el.classList.contains('is-group-expired') ||
+        el.classList.contains('is-group-fading') ||
+        el.dataset.fadingOut === '1'
+    ) {
+        return true;
+    }
+    if (typeof window !== 'undefined' && window.getComputedStyle) {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') {
+            return true;
+        }
+        // นับ opacity === '0' ว่าหายแล้วเฉพาะหลังผ่านช่วงแอนิเมชัน fadeInRight (500ms แรก)
+        const ageMs = Date.now() - Number(el.dataset.sentAt || 0);
+        if (style.opacity === '0' && (!el.dataset.sentAt || ageMs > 500)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
- * หา Element ข้อความก่อนหน้าที่ยังไม่ถูกลบ
+ * สั่งเล่นอนิเมชั่นหดกล่องข้อความที่ถูกลบ แล้วเลื่อนข้อความด้านบนลงมา
+ */
+function collapseDeletedItem(el) {
+    if (!el || el.dataset.deleteAnimating === '1' || el.classList.contains('is-deleted-collapsed')) {
+        return;
+    }
+    el.dataset.deleteAnimating = '1';
+
+    const logEl = document.getElementById('log');
+    const isAlreadyHidden =
+        el.classList.contains('is-group-expired') ||
+        el.classList.contains('is-idle-expired') ||
+        (typeof window !== 'undefined' && window.getComputedStyle && window.getComputedStyle(el).display === 'none');
+
+    if (isAlreadyHidden || !el.offsetHeight) {
+        el.classList.add('is-deleted-collapsed');
+        return;
+    }
+
+    const startHeight = el.offsetHeight;
+    const gapPx =
+        logEl && typeof window !== 'undefined' && window.getComputedStyle
+            ? (parseFloat(window.getComputedStyle(logEl).rowGap || window.getComputedStyle(logEl).gap) || 20)
+            : 20;
+
+    // ล็อกความสูงและ marginTop ตั้งต้นก่อนเริ่ม transition
+    el.style.height = startHeight + 'px';
+    el.style.marginTop = window.getComputedStyle(el).marginTop;
+    el.style.boxSizing = 'border-box';
+    void el.offsetHeight;
+
+    el.classList.add('is-deleting');
+
+    const applyTarget = () => {
+        el.style.height = '0px';
+        el.style.paddingTop = '0px';
+        el.style.paddingBottom = '0px';
+        el.style.borderTopWidth = '0px';
+        el.style.borderBottomWidth = '0px';
+        el.style.marginTop = (-gapPx) + 'px';
+        el.style.opacity = '0';
+        el.style.transform = 'scale(0.92)';
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(applyTarget);
+    } else {
+        applyTarget();
+    }
+
+    setTimeout(() => {
+        el.classList.add('is-deleted-collapsed');
+        el.classList.remove('is-deleting');
+        el.style.height = '';
+        el.style.paddingTop = '';
+        el.style.paddingBottom = '';
+        el.style.borderTopWidth = '';
+        el.style.borderBottomWidth = '';
+        el.style.marginTop = '';
+        el.style.opacity = '';
+        el.style.transform = '';
+    }, 340);
+}
+
+/**
+ * หา Element ข้อความก่อนหน้าที่ยังแสดงผลอยู่
  */
 function getPreviousVisibleItem(currentItem) {
     let prev = currentItem.previousElementSibling;
     while (prev) {
-        if (!prev.classList.contains('deleted')) {
+        if (!isItemHiddenOrFading(prev)) {
             return prev;
         }
         prev = prev.previousElementSibling;
     }
     return null;
+}
+
+/**
+ * ตรวจสอบลำดับการรวมกลุ่ม: ถ้าข้อความหัวกลุ่มหายไป/เฟดออก ให้ดันข้อความถัดไปขึ้นมาแสดงชื่อทันที
+ */
+function syncGroupHeaders() {
+    const logEl = document.getElementById('log');
+    if (!logEl) return;
+
+    let lastVisible = null;
+    for (const item of logEl.children) {
+        if (item.tagName !== 'DIV' || isItemHiddenOrFading(item)) continue;
+
+        if (item.classList.contains('is-grouped')) {
+            const currentFrom = (item.dataset.from || '').trim().toLowerCase();
+            const prevFrom = lastVisible ? (lastVisible.dataset.from || '').trim().toLowerCase() : '';
+            const currentSentAt = Number(item.dataset.sentAt || 0);
+            const prevSentAt = lastVisible ? Number(lastVisible.dataset.sentAt || 0) : 0;
+            const withinWindow =
+                !currentSentAt || !prevSentAt || (currentSentAt - prevSentAt) <= GROUP_WINDOW_MS;
+
+            if (!lastVisible || !currentFrom || prevFrom !== currentFrom || !withinWindow) {
+                item.classList.remove('is-grouped');
+                item.classList.add('is-promoted');
+            }
+        }
+
+        lastVisible = item;
+    }
+}
+
+let idleHideTimer = null;
+let idleExpireTimer = null;
+
+function resetChatIdleTimer() {
+    const logEl = document.getElementById('log');
+    if (!logEl) return;
+
+    clearTimeout(idleHideTimer);
+    clearTimeout(idleExpireTimer);
+    logEl.classList.remove('is-chat-idle');
+
+    idleHideTimer = setTimeout(() => {
+        logEl.classList.add('is-chat-idle');
+        // หลังเฟดจนหายสนิท ให้ซ่อนข้อความเก่าไว้ไม่ให้โผล่กลับมาพร้อมข้อความใหม่ในอนาคต
+        idleExpireTimer = setTimeout(() => {
+            if (!logEl.classList.contains('is-chat-idle')) return;
+            for (const item of logEl.children) {
+                if (item.tagName === 'DIV') {
+                    item.classList.add('is-idle-expired');
+                }
+            }
+        }, 650);
+    }, IDLE_CHAT_HIDE_MS);
 }
 
 /**
@@ -416,20 +635,27 @@ function enhanceMessageItem(itemEl, detail) {
 
     const now = Date.now();
     itemEl.dataset.sentAt = String(now);
+    resetChatIdleTimer();
 
-    // 1. รวมข้อความของผู้ใช้คนเดิม (ซ่อนป้ายชื่อเมื่อพิมพ์ต่อกันในเวลาที่กำหนด)
+    // 1. รวมข้อความของผู้ใช้คนเดิม (ซ่อนป้ายชื่อเมื่อพิมพ์ต่อกันในเวลาที่กำหนด และอิงเวลาหายทั้งกลุ่มจากข้อความล่าสุด)
     const currentFrom = (itemEl.dataset.from || '').trim().toLowerCase();
     const prevEl = getPreviousVisibleItem(itemEl);
+    let groupedWithPrev = null;
+
     if (prevEl && currentFrom) {
         const prevFrom = (prevEl.dataset.from || '').trim().toLowerCase();
         const prevSentAt = Number(prevEl.dataset.sentAt || 0);
-        const prevOpacity = window.getComputedStyle(prevEl).opacity;
         const withinWindow = prevSentAt === 0 || (now - prevSentAt) <= GROUP_WINDOW_MS;
+        const prevGroupState = prevEl.dataset.groupId ? groupStates.get(prevEl.dataset.groupId) : null;
+        const prevGroupActive = !prevGroupState || !prevGroupState.fading;
 
-        if (prevFrom === currentFrom && withinWindow && prevOpacity !== '0') {
+        if (prevFrom === currentFrom && withinWindow && prevGroupActive) {
             itemEl.classList.add('is-grouped');
+            groupedWithPrev = prevEl;
         }
     }
+
+    assignItemToGroup(itemEl, groupedWithPrev);
 
     // 2. แปลง :emote_name: ของ YouTube ให้เป็นรูปก่อน แล้วค่อยเช็กขยาย Jumbo Emote
     const messageEl = itemEl.querySelector('.message');
@@ -480,10 +706,46 @@ function findUnenhancedTarget(messageId) {
 
 function startLogObserver() {
     const logEl = document.getElementById('log');
-    if (!logEl || typeof MutationObserver === 'undefined') return;
+    if (!logEl || logEl.dataset.observerAttached === '1') return;
+    logEl.dataset.observerAttached = '1';
+
+    const handleFadeEvent = (ev) => {
+        if (!ev || ev.animationName !== 'fadeOut') return;
+        const item = ev.target && ev.target.closest ? ev.target.closest('#log > div') : null;
+        if (!item) return;
+        item.dataset.fadingOut = '1';
+        syncGroupHeaders();
+    };
+
+    logEl.addEventListener('animationstart', handleFadeEvent);
+    logEl.addEventListener('animationend', handleFadeEvent);
+
+    if (typeof MutationObserver === 'undefined') return;
 
     const observer = new MutationObserver((mutations) => {
+        let shouldSyncHeaders = false;
+
         for (const mutation of mutations) {
+            if (mutation.type === 'attributes') {
+                const targetEl = mutation.target;
+                if (targetEl && targetEl.parentElement === logEl) {
+                    if (targetEl.classList.contains('deleted')) {
+                        collapseDeletedItem(targetEl);
+                        shouldSyncHeaders = true;
+                    } else if (
+                        targetEl.classList.contains('is-idle-expired') ||
+                        targetEl.classList.contains('is-group-expired')
+                    ) {
+                        shouldSyncHeaders = true;
+                    }
+                }
+                continue;
+            }
+
+            if (mutation.removedNodes && mutation.removedNodes.length > 0) {
+                shouldSyncHeaders = true;
+            }
+
             for (const node of mutation.addedNodes) {
                 if (!node || node.nodeType !== 1 || node.tagName !== 'DIV') continue;
                 if (node.dataset.enhanced === '1') continue;
@@ -494,9 +756,18 @@ function startLogObserver() {
                 enhanceMessageItem(node, detail);
             }
         }
+
+        if (shouldSyncHeaders) {
+            syncGroupHeaders();
+        }
     });
 
-    observer.observe(logEl, { childList: true });
+    observer.observe(logEl, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class']
+    });
 }
 
 document.addEventListener('onLoad', function (_obj) {
@@ -505,7 +776,45 @@ document.addEventListener('onLoad', function (_obj) {
 });
 
 document.addEventListener('onEventReceived', function (obj) {
+    startLogObserver();
     const detail = (obj && obj.detail) || {};
+    const listener = String(detail.listener || '').toLowerCase();
+    const eventObj = detail.event || {};
+    const eventData = eventObj.data || {};
+
+    // รองรับกรณี Streamlabs ส่ง Event ลบข้อความหรือ Timeout มาทาง onEventReceived
+    if (listener === 'delete-message') {
+        const targetId = resolveMessageId(detail);
+        if (targetId) {
+            const el = document.querySelector('#log > div[data-id="' + targetId + '"]');
+            if (el) {
+                el.classList.add('deleted');
+                collapseDeletedItem(el);
+                syncGroupHeaders();
+            }
+        }
+        return;
+    }
+
+    if (listener === 'delete-messages') {
+        const targetUser = String(eventObj.userId || eventData.userId || '').trim().toLowerCase();
+        const targetNick = String(eventObj.nick || eventObj.from || eventData.nick || eventData.displayName || '').trim().toLowerCase();
+        const logEl = document.getElementById('log');
+        if (logEl) {
+            for (const item of logEl.children) {
+                if (item.tagName !== 'DIV') continue;
+                const itemFrom = (item.dataset.from || '').trim().toLowerCase();
+                const itemUserId = (item.dataset.userId || '').trim().toLowerCase();
+                if ((targetNick && itemFrom === targetNick) || (targetUser && itemUserId === targetUser)) {
+                    item.classList.add('deleted');
+                    collapseDeletedItem(item);
+                }
+            }
+            syncGroupHeaders();
+        }
+        return;
+    }
+
     const messageId = resolveMessageId(detail);
     lastEventDetail = detail;
 

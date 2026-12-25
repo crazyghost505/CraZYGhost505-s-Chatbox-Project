@@ -14,6 +14,8 @@
 html {
     /* ตั้งขนาดฐาน 1rem ให้เท่ากับค่าที่ตั้งใน Streamlabs (ระยะ rem ทั้งไฟล์จะสเกลตามอัตโนมัติ) */
     font-size: {font_size};
+    /* ส่งค่าเวลาซ่อนข้อความจาก Streamlabs ให้ main.js ใช้คุมการหายเป็นกลุ่ม */
+    --message-hide-delay: {message_hide_delay};
 }
 
 html,
@@ -65,6 +67,18 @@ body {
 
     /* ระยะห่างจากขอบจอ: บน 2.5rem (~40px) / ซ้าย-ขวา-ล่าง 0.75rem (~12px) */
     padding: 2.5rem 0.75rem 0.75rem;
+
+    /* เฟดซ่อนทั้งกล่องแชทเมื่อไม่มีความเคลื่อนไหวครบ 3 นาที */
+    transition: opacity 0.6s ease;
+}
+
+#log.is-chat-idle {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#log>div.is-idle-expired {
+    display: none;
 }
 
 
@@ -89,7 +103,7 @@ body {
     border-radius: 1rem 0.25rem 1rem 1rem;
 
     /* พื้นหลังกระจกโปร่งแสงและเอฟเฟกต์เบลอ */
-    background: linear-gradient(135deg, rgba(28, 34, 52, 0.68), rgba(14, 17, 28, 0.56));
+    background: linear-gradient(135deg, rgba(28, 34, 52, 0.7), rgba(14, 17, 28, 0.67));
     backdrop-filter: blur(12px) saturate(140%);
     -webkit-backdrop-filter: blur(12px) saturate(140%);
 
@@ -98,14 +112,54 @@ body {
         0 8px 24px rgba(0, 0, 0, 0.28),
         inset 0 1px 0 rgba(255, 255, 255, 0.18);
 
-    /* แอนิเมชันตอนข้อความเข้า และตอนเลือนหายตามเวลา Streamlabs */
-    animation: fadeInRight .3s ease forwards, fadeOut 0.5s ease {message_hide_delay} forwards;
-    -webkit-animation: fadeInRight .3s ease forwards, fadeOut 0.5s ease {message_hide_delay} forwards;
+    /* แอนิเมชันตอนข้อความเข้า (ส่วนการเฟดหายคุมเป็นกลุ่มใน main.js) */
+    animation: fadeInRight .3s ease forwards;
+    -webkit-animation: fadeInRight .3s ease forwards;
+    transition: padding-top 0.25s ease, border-radius 0.25s ease;
 }
 
-/* ซ่อนข้อความที่ถูกลบโดย Mod */
-#log>div.deleted {
-    visibility: hidden;
+/* เฟดหายพร้อมกันทั้งกลุ่มเมื่อข้อความสุดท้ายของกลุ่มครบเวลา {message_hide_delay} */
+#log>div.is-group-fading {
+    animation: fadeOut 0.5s ease forwards !important;
+    -webkit-animation: fadeOut 0.5s ease forwards !important;
+}
+
+/* ซ่อนถาวรหลังเฟดจบ เพื่อไม่ให้เหลือช่องว่างบนจอ */
+#log>div.is-group-expired {
+    display: none !important;
+}
+
+/* อนิเมชั่นหดกล่องที่ถูกลบและเลื่อนข้อความด้านบนลงมาด้านล่างอย่างนุ่มนวล */
+#log>div.is-deleting {
+    pointer-events: none;
+    overflow: hidden;
+    animation: none !important;
+    -webkit-animation: none !important;
+    transition:
+        height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-top 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        padding-top 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        padding-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        border-top-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        border-bottom-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease,
+        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#log>div.is-deleting .meta {
+    transition: opacity 0.18s ease, transform 0.24s ease, margin-top 0.24s ease;
+    opacity: 0;
+    margin-top: 0;
+    transform: translateX(0.625rem) scale(0.85);
+}
+
+#log>div.deleted:not(.is-deleting):not(.is-deleted-collapsed) {
+    pointer-events: none;
+}
+
+/* ซ่อนถาวรหลังอนิเมชั่นหดจบ */
+#log>div.is-deleted-collapsed {
+    display: none !important;
 }
 
 
@@ -244,6 +298,26 @@ body {
 
 #log>div.is-grouped .meta {
     display: none;
+}
+
+/* แสดงป้ายชื่อขึ้นมาแทนที่อย่างนุ่มนวลเมื่อข้อความหัวกลุ่มก่อนหน้าเฟดหายหรือถูกลบ */
+@keyframes metaReveal {
+    from {
+        opacity: 0;
+        transform: translateX(0.625rem) translateY(0.2rem) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0.625rem) translateY(0) scale(1);
+    }
+}
+
+#log>div.is-promoted .meta {
+    animation: metaReveal 0.22s ease forwards;
+}
+
+#log>div.emote-only.is-promoted .meta {
+    animation: none;
 }
 
 
