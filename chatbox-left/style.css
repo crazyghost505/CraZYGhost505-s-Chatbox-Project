@@ -103,7 +103,7 @@ body {
     border-radius: 0.25rem 1rem 1rem 1rem;
 
     /* พื้นหลังกระจกโปร่งแสงและเอฟเฟกต์เบลอ */
-    background: linear-gradient(135deg, rgba(28, 34, 52, 0.68), rgba(14, 17, 28, 0.56));
+    background: linear-gradient(135deg, rgba(28, 34, 52, 0.7), rgba(14, 17, 28, 0.7));
     backdrop-filter: blur(12px) saturate(140%);
     -webkit-backdrop-filter: blur(12px) saturate(140%);
 
